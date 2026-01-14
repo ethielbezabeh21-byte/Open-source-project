@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ASTU Facility Management Web GIS</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #map { height: 100vh; width: 100vw; }
+        
+        /* UI Control Panel */
+        .search-box {
+            position: absolute; top: 10px; left: 50px; z-index: 1000;
+            background: white; padding: 15px; border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 200px; }
+        button { padding: 8px 12px; background: #2c3e50; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        
+        .legend {
+            background: white; padding: 10px; line-height: 1.5;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2); border-radius: 5px;
+        }
+        .legend i { width: 18px; height: 18px; float: left; margin-right: 8px; opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+<div class="search-box">
+    <h3>ASTU Facility Search</h3>
+    <input type="text" id="facilityInput" placeholder="Enter Facility Name...">
+    <button onclick="findFacility()">Search</button>
+</div>
+
+<div id="map"></div>
+
+
+
+<script>
+    // 1. Initialize Map (Centered on ASTU Campus)
+    const map = L.map('map').setView([8.56, 39.29], 16);
+
+    // 2. Add Open-Source Base Layer (OSM)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // 3. Custom Symbology Logic (Objective: Color-code by Type)
+    function styleFeature(feature) {
+        let type = feature.properties.type || feature.properties.Name;
+        if (type.toLowerCase().includes('dorm')) return { color: "#27ae60", fillColor: "#2ecc71", fillOpacity: 0.6 };
+        if (type.toLowerCase().includes('atm')) return { color: "#2980b9", fillColor: "#3498db", fillOpacity: 0.6 };
+        return { color: "#7f8c8d", fillColor: "#95a5a6", fillOpacity: 0.6 };
+    }
+
+    // 4. Load your Exported Data
+    let geojsonLayer;
+    
+    // Replace 'astu_data.json' with the actual path to your exported GeoJSON
+    fetch('astu_data.json') 
+        .then(response => response.json())
+        .then(data => {
+            geojsonLayer = L.geoJSON(data, {
+                style: styleFeature,
+                onEachFeature: function (feature, layer) {
+                    layer.bindPopup(`
+                        <b>Facility:</b> ${feature.properties.Name || "Unnamed"}<br>
+                        <b>Function:</b> ${feature.properties.type || "Campus Unit"}<br>
+                        <b>ID:</b> ${feature.id || feature.properties.OBJECTID}
+                    `);
+                }
+            }).addTo(map);
+        });
+
+    // 5. Implement User-Defined Query (Objective: Search by building name)
+    function findFacility() {
+        const searchText = document.getElementById('facilityInput').value.toLowerCase();
+        let found = false;
+
+        geojsonLayer.eachLayer(function(layer) {
+            const name = layer.feature.properties.Name || "";
+            if (name.toLowerCase() === searchText) {
+                map.setView(layer.getBounds().getCenter(), 18);
+                layer.openPopup();
+                found = true;
+            }
+        });
+
+        if (!found) alert("Facility not found on campus!");
+    }
+
+    // 6. Add Custom Legend
+    const legend = L.control({position: 'bottomright'});
+    legend.onAdd = function (map) {
+        const div = L.DomUtil.create('div', 'legend');
+        div.innerHTML += '<b>ASTU Legend</b><br>';
+        div.innerHTML += '<i style="background: #2ecc71"></i> Dormitory<br>';
+        div.innerHTML += '<i style="background: #3498db"></i> ATM / Service<br>';
+        div.innerHTML += '<i style="background: #95a5a6"></i> Other Buildings<br>';
+        return div;
+    };
+    legend.addTo(map);
+
+</script>
+</body>
+</html>
